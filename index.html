@@ -1,4 +1,63 @@
-<details class="api-box" open>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vertical Story Video Studio (Reels &amp; Shorts)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>Vertical Story Video Studio</h1>
+        <p class="sub">Enter a title or description &amp; duration &rarr; auto-generates character, script, voice &amp; 9:16 video</p>
+      </div>
+      <span class="badge">1080 &times; 1920 (9:16)</span>
+    </header>
+
+    <main class="grid">
+      <section class="panel">
+        <h2>1. Story Brief &amp; Duration</h2>
+
+        <label for="storyPrompt">Video Title or Description</label>
+        <textarea id="storyPrompt" rows="3" placeholder="e.g., The Forgotten Banyan Tree that grants one wish at midnight..."></textarea>
+
+        <div class="row">
+          <div class="field">
+            <label for="durationInput">Target Video Duration (Seconds)</label>
+            <input id="durationInput" type="number" min="10" max="180" step="5" value="30" />
+          </div>
+
+          <div class="field">
+            <label for="languageSelect">Narration Language</label>
+            <select id="languageSelect">
+              <option value="en-US">English (US)</option>
+              <option value="en-IN">English (India)</option>
+              <option value="hi-IN">Hindi (हिन्दी)</option>
+              <option value="mr-IN">Marathi (मराठी)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="visualStyleSelect">Visual Style</label>
+            <select id="visualStyleSelect">
+              <option value="Cinematic dark fantasy, dramatic rim lighting, 8k">Cinematic Dark Fantasy</option>
+              <option value="Warm Pixar-inspired 3D animation, vibrant colors">3D Animated Story</option>
+              <option value="Hyper-realistic documentary photography, moody">Realistic Documentary</option>
+              <option value="Anime Makoto Shinkai style, glowing sky, detailed">Anime Aesthetic</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="voiceSelect">Browser Voice (Fallback)</label>
+            <select id="voiceSelect"></select>
+          </div>
+        </div>
+
+        <details class="api-box" open>
           <summary>Script &amp; Character API Keys (Gemini, OpenAI, OpenRouter, Groq)</summary>
           <div class="api-fields">
             <label for="scriptProviderSelect">Active Script &amp; Character Provider</label>
@@ -11,7 +70,7 @@
             </select>
 
             <label for="scriptModelInput">Model Override (Optional)</label>
-            <input id="scriptModelInput" type="text" placeholder="Leave blank for default (e.g., openrouter/free or gpt-4o-mini)" />
+            <input id="scriptModelInput" type="text" placeholder="Leave blank for auto-selected default model" />
 
             <label for="geminiKey">Gemini API Key</label>
             <input id="geminiKey" type="password" placeholder="AIzaSy..." />
@@ -29,3 +88,41 @@
             <input id="elevenKey" type="password" placeholder="sk_... (Leave blank for browser speech)" />
           </div>
         </details>
+
+        <div class="actions">
+          <button id="generateBtn" type="button" class="btn-primary">Generate Story &amp; Video</button>
+          <button id="stopBtn" type="button" class="btn-secondary" disabled>Stop</button>
+        </div>
+
+        <div id="statusLog" class="status-box" role="status" aria-live="polite">
+          Ready. Enter a title or description and click Generate Story &amp; Video.
+        </div>
+
+        <div id="planPreview" class="plan-preview hidden">
+          <h3>2. Locked Character &amp; Scene Plan</h3>
+          <div class="char-card">
+            <strong>Character &amp; Style Lock:</strong>
+            <p id="characterText"></p>
+          </div>
+          <div id="sceneList" class="scene-list"></div>
+        </div>
+      </section>
+
+      <section class="panel preview-panel">
+        <h2>3. Live 9:16 Video Renderer &amp; Export</h2>
+        <div class="canvas-frame">
+          <canvas id="videoCanvas" width="1080" height="1920"></canvas>
+        </div>
+
+        <div id="exportBox" class="export-box hidden">
+          <p class="success-msg">Video rendered successfully!</p>
+          <video id="outputVideo" controls playsinline></video>
+          <a id="downloadLink" class="btn-download" download="story_reel_short.webm">Download Video (.webm)</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
