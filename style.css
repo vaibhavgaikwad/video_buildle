@@ -10,7 +10,9 @@
   --success: #22c55e;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -34,8 +36,16 @@ body {
   margin-bottom: 20px;
 }
 
-.topbar h1 { margin: 0; font-size: 1.55rem; }
-.sub { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+.topbar h1 {
+  margin: 0;
+  font-size: 1.55rem;
+}
+
+.sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
 
 .badge {
   background: rgba(99, 102, 241, 0.16);
@@ -74,7 +84,9 @@ label {
   margin-bottom: 6px;
 }
 
-textarea, input, select {
+textarea,
+input,
+select {
   width: 100%;
   background: var(--bg);
   color: var(--text);
@@ -100,15 +112,24 @@ textarea, input, select {
   font-size: 0.85rem;
 }
 
-.api-box summary { cursor: pointer; font-weight: 600; color: #cbd5e1; }
-.api-fields { margin-top: 12px; }
+.api-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.api-fields {
+  margin-top: 12px;
+}
 
 .actions {
   display: flex;
   gap: 10px;
 }
 
-.btn-primary, .btn-secondary, .btn-download {
+.btn-primary,
+.btn-secondary,
+.btn-download {
   border: none;
   border-radius: 8px;
   padding: 12px 18px;
@@ -124,15 +145,26 @@ textarea, input, select {
   background: var(--primary);
   color: #fff;
 }
-.btn-primary:hover { background: var(--primary-hover); }
-.btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 .btn-secondary {
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--border);
 }
-.btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
 .status-box {
   margin-top: 12px;
@@ -144,8 +176,14 @@ textarea, input, select {
   color: #fbbf24;
 }
 
-.plan-preview { margin-top: 18px; }
-.plan-preview h3 { font-size: 1rem; margin: 0 0 10px; }
+.plan-preview {
+  margin-top: 18px;
+}
+
+.plan-preview h3 {
+  font-size: 1rem;
+  margin: 0 0 10px;
+}
 
 .char-card {
   background: var(--card);
@@ -155,7 +193,11 @@ textarea, input, select {
   font-size: 0.85rem;
   margin-bottom: 12px;
 }
-.char-card p { margin: 4px 0 0; color: var(--muted); }
+
+.char-card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
 
 .scene-list {
   display: flex;
@@ -172,7 +214,10 @@ textarea, input, select {
   padding: 9px 11px;
   font-size: 0.84rem;
 }
-.scene-item strong { color: #a5b4fc; }
+
+.scene-item strong {
+  color: #a5b4fc;
+}
 
 .preview-panel {
   display: flex;
@@ -224,8 +269,12 @@ textarea, input, select {
   color: #052e16;
 }
 
-.hidden { display: none; }
+.hidden {
+  display: none;
+}
 
 @media (max-width: 900px) {
-  .grid { grid-template-columns: 1fr; }
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }
