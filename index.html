@@ -17,12 +17,11 @@
     </header>
 
     <main class="grid">
-      <!-- LEFT PANEL: INPUTS & AGENTS -->
       <section class="panel">
         <h2>1. Story Brief &amp; Duration</h2>
 
         <label for="storyPrompt">Video Title or Description</label>
-        <textarea id="storyPrompt" rows="3" placeholder="e.g., The Forgotten Banyan Tree of Pune that grants one wish at midnight..."></textarea>
+        <textarea id="storyPrompt" rows="3" placeholder="e.g., The Forgotten Banyan Tree that grants one wish at midnight..."></textarea>
 
         <div class="row">
           <div class="field">
@@ -59,24 +58,25 @@
         </div>
 
         <details class="api-box">
-          <summary>Optional API Keys (For Studio AI Script, Images &amp; Voice)</summary>
+          <summary>Optional API Keys (For Studio AI Script &amp; Voice)</summary>
           <div class="api-fields">
             <label for="geminiKey">Gemini API Key (Smart Script &amp; Character Lock)</label>
             <input id="geminiKey" type="password" placeholder="AIzaSy... (Leave blank for built-in script engine)" />
 
-            <label for="elevenKey">ElevenLabs API Key (Ultra-Realistic Voiceover)</label>
+            <label for="elevenKey">ElevenLabs API Key (Embedded Voiceover in Video)</label>
             <input id="elevenKey" type="password" placeholder="sk_... (Leave blank for browser speech)" />
           </div>
         </details>
 
         <div class="actions">
-          <button id="generateBtn" class="btn-primary">Generate Story &amp; Video</button>
-          <button id="stopBtn" class="btn-secondary" disabled>Stop</button>
+          <button id="generateBtn" type="button" class="btn-primary">Generate Story &amp; Video</button>
+          <button id="stopBtn" type="button" class="btn-secondary" disabled>Stop</button>
         </div>
 
-        <div id="statusLog" class="status-box">Ready. Enter a title or description and click Generate.</div>
+        <div id="statusLog" class="status-box" role="status" aria-live="polite">
+          Ready. Enter a title or description and click Generate Story &amp; Video.
+        </div>
 
-        <!-- GENERATED CHARACTER & SCRIPT PREVIEW -->
         <div id="planPreview" class="plan-preview hidden">
           <h3>2. Locked Character &amp; Scene Plan</h3>
           <div class="char-card">
@@ -87,7 +87,6 @@
         </div>
       </section>
 
-      <!-- RIGHT PANEL: 9:16 CANVAS & VIDEO EXPORT -->
       <section class="panel preview-panel">
         <h2>3. Live 9:16 Video Renderer &amp; Export</h2>
         <div class="canvas-frame">
