@@ -9,7 +9,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const durationInputEl = document.getElementById("durationInput");
   const languageSelectEl = document.getElementById("languageSelect");
   const visualStyleSelectEl = document.getElementById("visualStyleSelect");
+  const scriptProviderSelectEl = document.getElementById("scriptProviderSelect");
+  const scriptModelInputEl = document.getElementById("scriptModelInput");
   const geminiKeyEl = document.getElementById("geminiKey");
+  const openaiKeyEl = document.getElementById("openaiKey");
+  const openrouterKeyEl = document.getElementById("openrouterKey");
+  const groqKeyEl = document.getElementById("groqKey");
   const elevenKeyEl = document.getElementById("elevenKey");
   const planPreviewEl = document.getElementById("planPreview");
   const characterTextEl = document.getElementById("characterText");
@@ -25,6 +30,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (statusLog) {
       statusLog.textContent = msg;
     }
+  }
+
+  function cleanKey(val) {
+    return String(val || "").replace(/^["']|["']$/g, "").trim();
   }
 
   function loadVoices() {
@@ -46,7 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
         window.speechSynthesis.cancel();
       }
     } catch (_) {
-      // Ignore browser speech synthesis errors
+      // Ignore speech synthesis errors
     }
   }
 
@@ -64,16 +73,12 @@ document.addEventListener("DOMContentLoaded", () => {
       utter.rate = 1.02;
       window.speechSynthesis.speak(utter);
     } catch (_) {
-      // Continue video rendering even if speech synthesis is blocked
+      // Continue rendering even if speech playback is unavailable
     }
   }
 
-  async function generateStoryPlan(topic, totalSeconds, language, style, geminiKey) {
-    const sceneCount = Math.max(3, Math.min(12, Math.round(totalSeconds / 6)));
-    const secPerScene = +(totalSeconds / sceneCount).toFixed(2);
-
-    if (geminiKey) {
-      const prompt = `Create a vertical 9:16 short story video script for YouTube Shorts and Instagram Reels.
+  function buildScriptPrompt(topic, totalSeconds, sceneCount, secPerScene, language, style) {
+    return `Create a vertical 9:16 short story video script for YouTube Shorts and Instagram Reels.
 Topic/Title: "${topic}"
 Total Target Duration: ${totalSeconds} seconds (${sceneCount} scenes, ~${secPerScene}s each).
 Language: ${language}.
@@ -82,63 +87,32 @@ Visual Style: ${style}.
 Rules:
 1. Define a strict, consistent "character_and_style" description (appearance, outfit, lighting, color palette) so the main character stays identical in every scene.
 2. Write punchy spoken narration for each scene with a strong hook in Scene 1.
-3. Return strict JSON with keys: "seo_title", "character_and_style", and "scenes" (array of { "scene_id", "duration", "narration", "visual_prompt" }).`;
+3. Return ONLY valid JSON with keys: "seo_title", "character_and_style", and "scenes" (array of { "scene_id", "duration", "narration", "visual_prompt" }).`;
+  }
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: "OBJECT",
-                properties: {
-                  seo_title: { type: "STRING" },
-                  character_and_style: { type: "STRING" },
-                  scenes: {
-                    type: "ARRAY",
-                    items: {
-                      type: "OBJECT",
-                      properties: {
-                        scene_id: { type: "INTEGER" },
-                        duration: { type: "NUMBER" },
-                        narration: { type: "STRING" },
-                        visual_prompt: { type: "STRING" }
-                      },
-                      required: ["scene_id", "duration", "narration", "visual_prompt"]
-                    }
-                  }
-                },
-                required: ["seo_title", "character_and_style", "scenes"]
-              }
-            }
-          })
-        }
-      );
-
-      if (!res.ok) {
-        throw new Error(`Gemini API error (${res.status})`);
-      }
-
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) {
-        throw new Error("Empty response from Gemini");
-      }
-
-      const plan = JSON.parse(rawText);
-      const rawTotal = (plan.scenes || []).reduce((sum, s) => sum + (Number(s.duration) || secPerScene), 0) || totalSeconds;
-      plan.scenes = (plan.scenes || []).map((s, i) => ({
-        ...s,
-        scene_id: i + 1,
-        duration: +((((Number(s.duration) || secPerScene) / rawTotal) * totalSeconds)).toFixed(2)
-      }));
-      return plan;
+  function normalizePlan(rawPlan, totalSeconds, secPerScene, topic, style) {
+    const fallbackChar = `A determined protagonist with expressive eyes and a signature jacket, ${style}`;
+    const scenesArr = Array.isArray(rawPlan?.scenes) && rawPlan.scenes.length ? rawPlan.scenes : null;
+    if (!scenesArr) {
+      throw new Error("Model response missing scenes array");
     }
 
+    const rawTotal =
+      scenesArr.reduce((sum, s) => sum + (Number(s.duration) || secPerScene), 0) || totalSeconds;
+
+    return {
+      seo_title: rawPlan.seo_title || `${topic} #Shorts #Reels`,
+      character_and_style: rawPlan.character_and_style || fallbackChar,
+      scenes: scenesArr.map((s, i) => ({
+        scene_id: i + 1,
+        duration: +((((Number(s.duration) || secPerScene) / rawTotal) * totalSeconds)).toFixed(2),
+        narration: String(s.narration || "").trim(),
+        visual_prompt: String(s.visual_prompt || `${topic}, scene ${i + 1}`).trim()
+      }))
+    };
+  }
+
+  function buildOfflinePlan(topic, totalSeconds, sceneCount, secPerScene, style) {
     const character = `A determined protagonist with expressive eyes and a signature jacket, ${style}`;
     const templates = [
       `Nobody expected what "${topic}" would reveal when the moment finally arrived.`,
@@ -164,6 +138,168 @@ Rules:
       character_and_style: character,
       scenes
     };
+  }
+
+  async function resolveGeminiModel(k) {
+    try {
+      const listRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(k)}`
+      );
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        const models = (listData.models || []).filter(
+          (m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent")
+        );
+        const preferred =
+          models.find((m) => /flash/i.test(m.name) && !/8b|lite|vision|image|audio/i.test(m.name)) ||
+          models.find((m) => /flash|pro/i.test(m.name) && !/image|audio|embedding/i.test(m.name)) ||
+          models[0];
+        if (preferred?.name) return preferred.name.replace(/^models\//, "");
+      }
+    } catch (_) {
+      // Use fallback model below
+    }
+    return "gemini-3.8-flash";
+  }
+
+  async function callGemini({ apiKey, modelOverride, prompt }) {
+    const modelName = modelOverride || (await resolveGeminiModel(apiKey));
+    setStatus(`1/4 Contacting Gemini (${modelName}) for script & character...`);
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                seo_title: { type: "STRING" },
+                character_and_style: { type: "STRING" },
+                scenes: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      scene_id: { type: "INTEGER" },
+                      duration: { type: "NUMBER" },
+                      narration: { type: "STRING" },
+                      visual_prompt: { type: "STRING" }
+                    },
+                    required: ["scene_id", "duration", "narration", "visual_prompt"]
+                  }
+                }
+              },
+              required: ["seo_title", "character_and_style", "scenes"]
+            }
+          }
+        })
+      }
+    );
+
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 120)}`);
+    }
+
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) throw new Error("Empty response from Gemini");
+    return JSON.parse(rawText);
+  }
+
+  async function callOpenAICompatible({ endpoint, apiKey, model, prompt }) {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: "You output strict, valid JSON only." },
+          { role: "user", content: prompt }
+        ]
+      })
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
+    }
+
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content;
+    if (!content) throw new Error("Empty response content");
+    return JSON.parse(content);
+  }
+
+  function getProviderQueue(keys, selectedMode) {
+    const all = [
+      { id: "gemini", label: "Gemini", key: keys.gemini, defaultModel: "" },
+      { id: "openai", label: "OpenAI", key: keys.openai, defaultModel: "gpt-4o-mini" },
+      { id: "openrouter", label: "OpenRouter", key: keys.openrouter, defaultModel: "openrouter/free" },
+      { id: "groq", label: "Groq", key: keys.groq, defaultModel: "llama-3.3-70b-versatile" }
+    ];
+
+    if (selectedMode && selectedMode !== "auto") {
+      const chosen = all.find((p) => p.id === selectedMode);
+      return chosen && chosen.key ? [chosen] : [];
+    }
+    return all.filter((p) => Boolean(p.key));
+  }
+
+  async function generateStoryPlan(topic, totalSeconds, language, style, keys, selectedMode, modelOverride) {
+    const sceneCount = Math.max(3, Math.min(12, Math.round(totalSeconds / 6)));
+    const secPerScene = +(totalSeconds / sceneCount).toFixed(2);
+    const prompt = buildScriptPrompt(topic, totalSeconds, sceneCount, secPerScene, language, style);
+    const queue = getProviderQueue(keys, selectedMode);
+
+    for (const provider of queue) {
+      try {
+        const model = cleanKey(modelOverride) || provider.defaultModel;
+        setStatus(`1/4 Generating script & character via ${provider.label}...`);
+
+        let rawPlan;
+        if (provider.id === "gemini") {
+          rawPlan = await callGemini({ apiKey: provider.key, modelOverride: model, prompt });
+        } else if (provider.id === "openai") {
+          rawPlan = await callOpenAICompatible({
+            endpoint: "https://api.openai.com/v1/chat/completions",
+            apiKey: provider.key,
+            model,
+            prompt
+          });
+        } else if (provider.id === "openrouter") {
+          rawPlan = await callOpenAICompatible({
+            endpoint: "https://openrouter.ai/api/v1/chat/completions",
+            apiKey: provider.key,
+            model,
+            prompt
+          });
+        } else if (provider.id === "groq") {
+          rawPlan = await callOpenAICompatible({
+            endpoint: "https://api.groq.com/openai/v1/chat/completions",
+            apiKey: provider.key,
+            model,
+            prompt
+          });
+        }
+
+        return normalizePlan(rawPlan, totalSeconds, secPerScene, topic, style);
+      } catch (err) {
+        console.warn(`${provider.label} failed:`, err);
+        setStatus(`${provider.label} failed (${err.message}). Trying next option...`);
+      }
+    }
+
+    return buildOfflinePlan(topic, totalSeconds, sceneCount, secPerScene, style);
   }
 
   function createProceduralBackdrop(sceneIndex) {
@@ -413,8 +549,15 @@ Rules:
       const totalSeconds = Math.max(10, Math.min(180, Number.isFinite(rawSec) && rawSec > 0 ? rawSec : 30));
       const language = languageSelectEl ? languageSelectEl.value : "en-US";
       const style = visualStyleSelectEl ? visualStyleSelectEl.value : "Cinematic dark fantasy, dramatic rim lighting, 8k";
-      const geminiKey = geminiKeyEl ? geminiKeyEl.value.trim() : "";
-      const elevenKey = elevenKeyEl ? elevenKeyEl.value.trim() : "";
+      const keys = {
+        gemini: cleanKey(geminiKeyEl ? geminiKeyEl.value : ""),
+        openai: cleanKey(openaiKeyEl ? openaiKeyEl.value : ""),
+        openrouter: cleanKey(openrouterKeyEl ? openrouterKeyEl.value : ""),
+        groq: cleanKey(groqKeyEl ? groqKeyEl.value : "")
+      };
+      const selectedMode = scriptProviderSelectEl ? scriptProviderSelectEl.value : "auto";
+      const modelOverride = scriptModelInputEl ? scriptModelInputEl.value : "";
+      const elevenKey = cleanKey(elevenKeyEl ? elevenKeyEl.value : "");
 
       isCancelled = false;
       generateBtn.disabled = true;
@@ -425,7 +568,15 @@ Rules:
 
       try {
         setStatus("1/4 Generating character profile & timed script...");
-        const plan = await generateStoryPlan(topic, totalSeconds, language, style, geminiKey);
+        const plan = await generateStoryPlan(
+          topic,
+          totalSeconds,
+          language,
+          style,
+          keys,
+          selectedMode,
+          modelOverride
+        );
 
         if (planPreviewEl) planPreviewEl.classList.remove("hidden");
         if (characterTextEl) characterTextEl.textContent = plan.character_and_style;
